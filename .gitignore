@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.pyo
+tuning_lab.db
+tuning_lab.db-shm
+tuning_lab.db-wal
+.env*
+*.log
