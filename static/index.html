@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SQL 优化实战工坊 — Oracle / 达梦 DM8 / MySQL 多模式</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">⚡</div>
+      <div>
+        <div class="brand-title" id="brandTitle">SQL 优化实战工坊</div>
+        <div class="brand-sub">支持 Oracle / 达梦 DM8 / MySQL 三模式切换 · 支持自填数据库连接与内置离线库</div>
+      </div>
+    </div>
+
+    <div class="dialect-switcher" id="dialectSwitcher" title="切换整个页面与所有闯关的数据库方言模式">
+      <button class="dialect-btn active" data-dialect="oracle">🔴 Oracle</button>
+      <button class="dialect-btn" data-dialect="dm8">🐉 达梦 DM8</button>
+      <button class="dialect-btn" data-dialect="mysql">🐬 MySQL</button>
+    </div>
+
+    <nav class="nav-tabs" id="mainNav">
+      <button class="nav-btn active" data-tab="arena">⚔️ 实操闯关 <span class="badge" id="navProgress">0/10</span></button>
+      <button class="nav-btn" data-tab="hints">🧭 Hint 专项 <span class="badge" id="navHintProgress">0/6</span></button>
+      <button class="nav-btn" data-tab="sandbox">🧪 自由演练场</button>
+      <button class="nav-btn" data-tab="monitor" id="navMonitorBtn">📡 数据库监控</button>
+      <button class="nav-btn" data-tab="knowledge">📚 两书精华</button>
+      <button class="nav-btn" data-tab="visuals">🎯 可视化与测验</button>
+      <button class="nav-btn" data-tab="clinic">🩺 三段分拆诊所</button>
+      <button class="nav-btn nav-config-btn" id="btnOpenDbConfig" title="自定义连接 Oracle / 达梦 DM8 / MySQL 或使用内置离线库">⚙️ 数据库配置</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- ===================== TAB 1: ARENA (10 LABS) ===================== -->
+    <section id="tab-arena" class="tab-panel active">
+      <div class="arena-layout">
+        <!-- Left Sidebar: Challenge List -->
+        <aside class="sidebar">
+          <div class="sidebar-header">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <h3 style="margin:0;">10 大经典调优关卡</h3>
+              <button class="btn btn-ghost btn-xs" id="btnClearProgress" title="立即清空已通关记录">↺ 清空</button>
+            </div>
+            <div class="progress-wrap" style="margin-top:8px;">
+              <div class="progress-bar"><div class="progress-fill" id="arenaProgressFill" style="width:0%"></div></div>
+              <span class="progress-text" id="arenaProgressText">已完成 0 / 10</span>
+            </div>
+            <label class="setting-toggle" title="开启后每次刷新页面都会自动重置已通关状态，方便反复练习">
+              <input type="checkbox" id="chkResetOnRefresh" />
+              <span>🔄 每次刷新重置已通关</span>
+            </label>
+          </div>
+          <div class="challenge-list" id="challengeList"></div>
+        </aside>
+
+        <!-- Right Main Workspace -->
+        <div class="workspace">
+          <!-- Challenge Info Card -->
+          <div class="card challenge-header-card">
+            <div class="ch-meta-row">
+              <span class="pill pill-cat" id="chCategory">分类</span>
+              <span class="pill pill-diff" id="chDifficulty">难度</span>
+              <span class="book-ref" id="chBookRef">出处</span>
+            </div>
+            <h2 id="chTitle">加载中...</h2>
+            <p class="ch-scenario" id="chScenario"></p>
+
+            <div class="ch-actions-row">
+              <button class="btn btn-ghost btn-sm" id="btnShowHint">💡 逐步提示 (<span id="hintCounter">0/3</span>)</button>
+              <button class="btn btn-ghost btn-sm" id="btnResetSql">↺ 还原慢 SQL</button>
+              <button class="btn btn-ghost btn-sm" id="btnShowSolution">🔑 载入参考优化 SQL</button>
+              <button class="btn btn-ghost btn-sm" id="btnToggleIndexDrawer">🗂️ 索引管理（建索引优化）</button>
+            </div>
+
+            <div class="hints-box hidden" id="hintsBox"></div>
+
+            <!-- Collapsible Quick Index Manager for Lab -->
+            <div class="index-drawer hidden" id="labIndexDrawer">
+              <div class="drawer-title">
+                <strong>实时索引管理</strong>
+                <span class="muted">（创建/删除索引后重新运行 SQL，立即观察执行计划与逻辑读变化）</span>
+                <button class="btn btn-ghost btn-xs" id="btnResetIndexesLab">恢复默认索引</button>
+              </div>
+              <div class="index-form-row">
+                <input type="text" id="labIdxName" placeholder="索引名，如 idx_orders_cov_csa" />
+                <select id="labIdxTable">
+                  <option value="orders">orders (300,000行)</option>
+                  <option value="order_items">order_items (120,000行)</option>
+                  <option value="t_objects">t_objects (120,000行)</option>
+                  <option value="customers">customers (30,000行)</option>
+                  <option value="emp">emp (10,000行)</option>
+                  <option value="products">products (3,000行)</option>
+                  <option value="suppliers">suppliers (200行)</option>
+                </select>
+                <input type="text" id="labIdxCols" placeholder="列名，如 status, channel, amount" />
+                <button class="btn btn-primary btn-sm" id="btnCreateIndexLab">+ 创建索引</button>
+              </div>
+              <div id="labRecommendedIdxTip" class="rec-idx-tip hidden"></div>
+              <div class="index-chips" id="labIndexChips"></div>
+            </div>
+          </div>
+
+          <!-- SQL Editor Card -->
+          <div class="card editor-card">
+            <div class="editor-toolbar">
+              <div class="editor-title">
+                <span>✍️ 改写你的优化 SQL</span>
+                <span class="muted">（快捷键 Ctrl + Enter 运行并对比性能）</span>
+              </div>
+              <div class="editor-btns" style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-ghost btn-sm" id="btnFormatArenaSql" title="整理 SQL 缩进与关键字大小写">✨ 格式化</button>
+                <button class="btn btn-ghost btn-sm" id="btnCopyArenaSql" title="复制当前 SQL">📋 复制</button>
+                <button class="btn btn-primary" id="btnRunEval">▶ 运行并对比性能</button>
+              </div>
+            </div>
+            <textarea id="arenaSqlEditor" class="sql-editor" spellcheck="false" rows="8"></textarea>
+          </div>
+
+          <!-- Performance Comparison Hero Banner -->
+          <div id="evalResultArea" class="hidden">
+            <div class="card perf-hero" id="perfHeroCard">
+              <div class="perf-hero-top">
+                <div class="grade-badge" id="evalGrade">S</div>
+                <div class="verdict-block" style="flex:1;">
+                  <div class="verdict-title-row">
+                    <span id="evalEquivBadge" class="pill">等价校验</span>
+                    <strong id="evalVerdictTitle">评估结果</strong>
+                  </div>
+                  <p id="evalVerdictText" class="verdict-desc"></p>
+                </div>
+                <button class="btn btn-primary btn-sm hidden" id="btnNextChallenge">下一关 →</button>
+              </div>
+
+              <div class="metrics-grid">
+                <div class="metric-box">
+                  <div class="metric-label">⏱️ 真实执行耗时</div>
+                  <div class="metric-compare">
+                    <span class="old-val" id="mOldMs">-</span>
+                    <span class="arrow">→</span>
+                    <span class="new-val" id="mNewMs">-</span>
+                  </div>
+                  <div class="metric-delta" id="mTimeDelta">-</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">💾 逻辑读 (Buffers)</div>
+                  <div class="metric-compare">
+                    <span class="old-val" id="mOldBuf">-</span>
+                    <span class="arrow">→</span>
+                    <span class="new-val" id="mNewBuf">-</span>
+                  </div>
+                  <div class="metric-delta" id="mBufDelta">-</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">📊 返回行数校验</div>
+                  <div class="metric-compare">
+                    <span class="old-val" id="mOldRows">-</span>
+                    <span class="arrow">vs</span>
+                    <span class="new-val" id="mNewRows">-</span>
+                  </div>
+                  <div class="metric-delta" id="mRowEquiv">-</div>
+                </div>
+              </div>
+
+              <div class="takeaway-box" id="evalTakeaway"></div>
+            </div>
+
+            <!-- Side-by-Side Execution Plan Diff -->
+            <div class="plan-diff-grid">
+              <div class="card plan-card">
+                <div class="plan-card-header">
+                  <h4>🔴 优化前执行计划（Baseline）</h4>
+                  <span class="pill pill-danger" id="basePlanSummary">-</span>
+                </div>
+                <div id="basePlanTable"></div>
+              </div>
+              <div class="card plan-card">
+                <div class="plan-card-header">
+                  <h4>🟢 优化后执行计划（你的改写）</h4>
+                  <span class="pill pill-good" id="userPlanSummary">-</span>
+                </div>
+                <div id="userPlanTable"></div>
+              </div>
+            </div>
+
+            <!-- Classic Text XPLAN + DM8 Raw Plan + Data Preview -->
+            <div class="card">
+              <div class="sub-tabs">
+                <button class="sub-tab active" data-sub="preview">📋 查询结果预览</button>
+                <button class="sub-tab" data-sub="xplan">🐉 达梦 DM8 原始 EXPLAIN</button>
+                <button class="sub-tab" data-sub="sqlite">⚙️ 执行计划算子摘要</button>
+              </div>
+              <div class="sub-panel active" id="sub-preview"></div>
+              <div class="sub-panel" id="sub-xplan"><pre class="code-pre" id="evalTextPlan"></pre></div>
+              <div class="sub-panel" id="sub-sqlite"><pre class="code-pre" id="evalSqlitePlan"></pre></div>
+            </div>
+          </div>
+
+          <!-- Initial Baseline Plan Preview (shown before user runs) -->
+          <div class="card" id="initialBaselineCard">
+            <div class="plan-card-header">
+              <h4>🔍 当前慢 SQL 执行计划诊断（优化前基线）</h4>
+              <span class="pill pill-danger" id="initBaseSummary">-</span>
+            </div>
+            <div id="initBasePlanTable"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 1.5: HINT SPECIALIZED LAB ===================== -->
+    <section id="tab-hints" class="tab-panel">
+      <!-- Hint Cheatsheet Ribbon -->
+      <div class="card">
+        <div class="vis-header" style="margin-bottom:10px;">
+          <div>
+            <h3>🧭 Oracle / 达梦 DM8 Hint 专项实战训练营</h3>
+            <p class="muted">提炼自《基于Oracle的SQL优化》第 6 章 — 点击下方任意 Hint 卡片可一键插入到 SQL 编辑器中，实测执行计划算子切换！</p>
+          </div>
+        </div>
+        <div class="hint-cheat-grid" id="hintCheatGrid"></div>
+      </div>
+
+      <div class="arena-layout">
+        <!-- Left Sidebar: 6 Hint Challenges -->
+        <aside class="sidebar">
+          <div class="sidebar-header">
+            <h3>6 大 Hint 核心关卡</h3>
+            <div class="progress-wrap">
+              <div class="progress-bar"><div class="progress-fill" id="hintProgressFill" style="width:0%"></div></div>
+              <span class="progress-text" id="hintProgressText">已完成 0 / 6</span>
+            </div>
+          </div>
+          <div class="challenge-list" id="hintChallengeList"></div>
+        </aside>
+
+        <!-- Right Main Workspace -->
+        <div class="workspace">
+          <div class="card challenge-header-card">
+            <div class="ch-meta-row">
+              <span class="pill pill-cat" id="hCategory">Hint</span>
+              <span class="pill pill-diff" id="hDifficulty">难度</span>
+              <span class="book-ref" id="hBookRef">出处</span>
+            </div>
+            <h2 id="hTitle">加载中...</h2>
+            <p class="ch-scenario" id="hScenario"></p>
+
+            <div class="ch-actions-row">
+              <button class="btn btn-ghost btn-sm" id="btnShowHintTip">💡 逐步提示 (<span id="hTipCounter">0/3</span>)</button>
+              <button class="btn btn-ghost btn-sm" id="btnResetHintSql">↺ 还原原 SQL</button>
+              <button class="btn btn-ghost btn-sm" id="btnShowHintSol">🔑 载入参考 Hint SQL</button>
+            </div>
+            <div class="hints-box hidden" id="hTipsBox"></div>
+          </div>
+
+          <div class="card editor-card">
+            <div class="editor-toolbar">
+              <div class="editor-title">
+                <span>✍️ 编辑 Hint 干预执行计划</span>
+                <span class="muted">（快捷键 Ctrl + Enter 运行并校验 Hint 是否生效）</span>
+              </div>
+              <div class="editor-btns">
+                <button class="btn btn-primary" id="btnRunHintEval">▶ 运行并验证 Hint 生效</button>
+              </div>
+            </div>
+            <textarea id="hintSqlEditor" class="sql-editor" spellcheck="false" rows="8"></textarea>
+          </div>
+
+          <!-- Hint Eval Result -->
+          <div id="hintEvalArea" class="hidden">
+            <div class="card perf-hero" id="hintPerfHero">
+              <div class="perf-hero-top">
+                <div class="grade-badge" id="hEvalGrade">S</div>
+                <div class="verdict-block" style="flex:1;">
+                  <div class="verdict-title-row">
+                    <span id="hEquivBadge" class="pill">等价校验</span>
+                    <span id="hShiftBadge" class="pill">计划切换</span>
+                    <strong id="hVerdictTitle">评估结果</strong>
+                  </div>
+                  <p id="hVerdictText" class="verdict-desc"></p>
+                </div>
+                <button class="btn btn-primary btn-sm hidden" id="btnNextHintLab">下一关 →</button>
+              </div>
+              <div class="metrics-grid">
+                <div class="metric-box">
+                  <div class="metric-label">⏱️ 达梦真实耗时</div>
+                  <div class="metric-compare">
+                    <span class="old-val" id="hmOldMs">-</span>
+                    <span class="arrow">→</span>
+                    <span class="new-val" id="hmNewMs">-</span>
+                  </div>
+                  <div class="metric-delta" id="hmTimeDelta">-</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">💾 逻辑读 (Buffers)</div>
+                  <div class="metric-compare">
+                    <span class="old-val" id="hmOldBuf">-</span>
+                    <span class="arrow">→</span>
+                    <span class="new-val" id="hmNewBuf">-</span>
+                  </div>
+                  <div class="metric-delta" id="hmBufDelta">-</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">🧭 识别到的 Hint</div>
+                  <div class="metric-compare" style="font-size:13px;" id="hmDetectedHints">-</div>
+                  <div class="metric-delta" id="hmShiftDelta">-</div>
+                </div>
+              </div>
+              <div class="takeaway-box" id="hEvalTakeaway"></div>
+            </div>
+
+            <div class="plan-diff-grid">
+              <div class="card plan-card">
+                <div class="plan-card-header">
+                  <h4>🔴 干预前执行计划</h4>
+                  <span class="pill pill-danger" id="hBaseSummary">-</span>
+                </div>
+                <div id="hBasePlanTable"></div>
+              </div>
+              <div class="card plan-card">
+                <div class="plan-card-header">
+                  <h4>🟢 Hint 干预后执行计划</h4>
+                  <span class="pill pill-good" id="hUserSummary">-</span>
+                </div>
+                <div id="hUserPlanTable"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" id="hInitBaseCard">
+            <div class="plan-card-header">
+              <h4>🔍 当前 SQL 原始执行计划（待 Hint 干预）</h4>
+              <span class="pill pill-danger" id="hInitBaseSummary">-</span>
+            </div>
+            <div id="hInitBasePlanTable"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 2: FREE SQL SANDBOX ===================== -->
+    <section id="tab-sandbox" class="tab-panel">
+      <div class="sandbox-layout">
+        <!-- Left: Schema & Stats Explorer -->
+        <aside class="sidebar schema-sidebar">
+          <div class="sidebar-header">
+            <h3>表结构与统计信息</h3>
+            <div class="muted" style="font-size:12px;">实时读取 DM8 / Oracle 数据字典</div>
+          </div>
+          <div id="schemaExplorer" class="schema-list"></div>
+        </aside>
+
+        <!-- Right: Sandbox Workbench -->
+        <div class="workspace">
+          <div class="card">
+            <div class="sandbox-mode-bar">
+              <div class="mode-switch">
+                <button class="btn btn-sm btn-primary" id="btnModeSingle">单条 SQL 剖析</button>
+                <button class="btn btn-sm btn-ghost" id="btnModeCompare">⚖️ A/B 改写性能对比</button>
+              </div>
+              <div class="sandbox-quick-samples">
+                <span class="muted">快速示例：</span>
+                <button class="btn btn-ghost btn-xs" data-sample="skew">数据倾斜分布</button>
+                <button class="btn btn-ghost btn-xs" data-sample="fts_vs_idx">函数导致全表扫</button>
+                <button class="btn btn-ghost btn-xs" data-sample="window">窗口函数</button>
+              </div>
+            </div>
+
+            <!-- Single Mode -->
+            <div id="sandboxSinglePane">
+              <textarea id="sandboxSql" class="sql-editor" rows="7" spellcheck="false">SELECT owner, COUNT(*) AS obj_cnt
+FROM t_objects
+GROUP BY owner
+ORDER BY obj_cnt DESC;</textarea>
+              <div class="editor-footer">
+                <span class="muted">支持 CTE、窗口函数、子查询、Oracle Hint 注释 (/*+ INDEX(...) */)</span>
+                <button class="btn btn-primary" id="btnSandboxRun">▶ 执行并查看计划 (Ctrl+Enter)</button>
+              </div>
+            </div>
+
+            <!-- A/B Compare Mode -->
+            <div id="sandboxComparePane" class="hidden">
+              <div class="ab-grid">
+                <div>
+                  <label class="ab-label danger-text">🔴 SQL A（优化前）</label>
+                  <textarea id="sandboxSqlA" class="sql-editor" rows="7" spellcheck="false">SELECT COUNT(*) AS cnt, ROUND(SUM(amount), 2) AS amt
+FROM orders
+WHERE substr(order_date, 1, 7) = '2025-06';</textarea>
+                </div>
+                <div>
+                  <label class="ab-label good-text">🟢 SQL B（改写后）</label>
+                  <textarea id="sandboxSqlB" class="sql-editor" rows="7" spellcheck="false">SELECT COUNT(*) AS cnt, ROUND(SUM(amount), 2) AS amt
+FROM orders
+WHERE order_date >= '2025-06-01'
+  AND order_date < '2025-07-01';</textarea>
+                </div>
+              </div>
+              <div class="editor-footer">
+                <span class="muted">自动校验两段 SQL 结果集是否等价，并量化耗时与逻辑读提升！</span>
+                <button class="btn btn-primary" id="btnSandboxCompare">⚖️ 运行 A/B 性能对比</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="sandboxOutput"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 2.5: DM8 LIVE MONITOR ===================== -->
+    <section id="tab-monitor" class="tab-panel">
+      <div class="card">
+        <div class="vis-header" style="margin-bottom:0;">
+          <div>
+            <h3>📡 达梦 DM8 实时监控与数据倾斜透视</h3>
+            <p class="muted">实时查询 <code>V$SQL_HISTORY</code>、<code>V$CACHEPLN</code> 与表列真实分布，验证每条 SQL 的真实执行轨迹</p>
+          </div>
+          <button class="btn btn-primary btn-sm" id="btnRefreshMonitor">🔄 刷新实时数据</button>
+        </div>
+      </div>
+
+      <div class="monitor-skew-grid" id="monitorSkewGrid"></div>
+
+      <div class="plan-diff-grid">
+        <div class="card">
+          <div class="plan-card-header">
+            <h4>🔥 慢 SQL 历史排行（V$SQL_HISTORY Top 20）</h4>
+            <span class="pill pill-danger">按耗时降序</span>
+          </div>
+          <div id="monitorSqlHistory" class="muted">点击「刷新实时数据」加载...</div>
+        </div>
+        <div class="card">
+          <div class="plan-card-header">
+            <h4>🧠 执行计划缓存（V$CACHEPLN）</h4>
+            <span class="pill pill-cat">实时共享池</span>
+          </div>
+          <div id="monitorPlanCache" class="muted">点击「刷新实时数据」加载...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 3: KNOWLEDGE HUB ===================== -->
+    <section id="tab-knowledge" class="tab-panel">
+      <div class="card knowledge-toolbar">
+        <div>
+          <h2>📚 两本 Oracle SQL 优化经典核心图谱</h2>
+          <p class="muted">系统融合《基于Oracle的SQL优化》（崔华）与《SQL优化核心思想》（罗炳森等）全部核心章节</p>
+        </div>
+        <div class="search-wrap">
+          <input type="text" id="knowledgeSearch" placeholder="🔍 搜索知识点：回表、直方图、FILTER、SPM、三段分拆..." />
+        </div>
+      </div>
+      <div id="knowledgeContainer" class="knowledge-grid"></div>
+    </section>
+
+    <!-- ===================== TAB 4: INTERACTIVE VISUAL LABS ===================== -->
+    <section id="tab-visuals" class="tab-panel">
+      <div class="visuals-grid">
+        <!-- Visualizer 1: 光标移动大法 -->
+        <div class="card">
+          <div class="vis-header">
+            <div>
+              <h3>🎯 光标移动大法：执行计划顺序交互演练</h3>
+              <p class="muted">出自《SQL优化核心思想》第 3.4 节 — 口诀：<strong>最右最上先执行，同级谁上谁先跑</strong></p>
+            </div>
+            <div class="vis-controls">
+              <button class="btn btn-ghost btn-sm" id="btnCursorPrev">◀ 上一步</button>
+              <button class="btn btn-primary btn-sm" id="btnCursorNext">下一步 ▶</button>
+              <button class="btn btn-ghost btn-sm" id="btnCursorPlay">▶ 自动演示</button>
+              <button class="btn btn-ghost btn-sm" id="btnCursorReset">↺ 重置</button>
+            </div>
+          </div>
+          <pre class="code-pre small-pre" id="cursorSqlBox"></pre>
+          <div id="cursorPlanTable" class="cursor-plan-wrap"></div>
+          <div class="cursor-explain-box" id="cursorExplainBox">
+            点击「下一步 ▶」或「自动演示」，观察光标如何一步步定位 Oracle 执行计划的真实执行顺序！
+          </div>
+        </div>
+
+        <!-- Visualizer 2: 回表 vs 全表扫描成本模拟器 -->
+        <div class="card">
+          <div class="vis-header">
+            <div>
+              <h3>📐 索引回表 vs 全表扫描：为什么超过 5% 走索引反而更慢？</h3>
+              <p class="muted">出自《SQL优化核心思想》1.4 回表 / 1.5 集群因子 / 4.2 单块读与多块读 / 第6章成本计算</p>
+            </div>
+          </div>
+
+          <div class="sim-controls">
+            <div class="slider-group">
+              <label>表总行数 (NUM_ROWS): <strong id="valRows">100,000</strong></label>
+              <input type="range" id="simRows" min="10000" max="500000" step="10000" value="100000" />
+            </div>
+            <div class="slider-group">
+              <label>当前查询过滤比例 (返回占比): <strong id="valSel">5.0%</strong></label>
+              <input type="range" id="simSel" min="0.5" max="30" step="0.5" value="5" />
+            </div>
+            <div class="slider-group">
+              <label>集群因子离散度 (1=完全有序, 10=极度零散): <strong id="valCf">6</strong></label>
+              <input type="range" id="simCf" min="1" max="10" step="1" value="6" />
+            </div>
+            <div class="slider-group">
+              <label>多块读加速比 (db_file_multiblock_read_count 效应): <strong id="valMbr">8x</strong></label>
+              <input type="range" id="simMbr" min="4" max="16" step="1" value="8" />
+            </div>
+          </div>
+
+          <div class="sim-verdict" id="simVerdict"></div>
+          <div class="sim-chart-wrap" id="simChartWrap"></div>
+        </div>
+      </div>
+
+      <!-- Visualizer 3: DBA Quiz -->
+      <div class="card" style="margin-top:4px;">
+        <div class="vis-header">
+          <div>
+            <h3>🎓 DBA 随堂快问快答（10 道两书高频实战/面试题）</h3>
+            <p class="muted">边练边测，即时判分并附原书章节解析 · 当前得分：<strong id="quizScoreText" style="color:var(--primary);">0 / 10</strong></p>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="btnResetQuiz">↺ 重置测验</button>
+        </div>
+        <div id="quizContainer" class="quiz-grid"></div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 5: SQL 3-STAGE AUDIT CLINIC ===================== -->
+    <section id="tab-clinic" class="tab-panel">
+      <div class="card">
+        <div class="vis-header">
+          <div>
+            <h3>🩺 SQL 三段分拆与全自动审核诊所</h3>
+            <p class="muted">粘贴任意 Oracle / MySQL / SQLite 语句，自动按《SQL优化核心思想》8.10 三段分拆并执行第 10 章红线体检！</p>
+          </div>
+          <div class="vis-controls">
+            <button class="btn btn-ghost btn-sm" id="btnLoadDirtySql">载入典型“病态 SQL”示例</button>
+            <button class="btn btn-primary btn-sm" id="btnRunAudit">🔬 开始体检</button>
+          </div>
+        </div>
+        <textarea id="clinicSqlInput" class="sql-editor" rows="8" spellcheck="false">SELECT *,
+       (SELECT c.city FROM customers c WHERE c.cust_id = o.cust_id) AS city
+FROM orders o
+WHERE substr(o.order_date, 1, 7) = '2025-06'
+   OR o.cust_id IN (SELECT cust_id FROM customers WHERE cust_name LIKE '%VIP%')
+ORDER BY o.amount DESC
+LIMIT 20 OFFSET 5000;</textarea>
+      </div>
+
+      <div id="clinicResultArea" class="hidden">
+        <div class="clinic-summary-grid">
+          <div class="card score-card">
+            <div class="score-label">SQL 健康评分</div>
+            <div class="score-value" id="clinicScore">-</div>
+            <div class="muted" id="clinicIssueSummary">-</div>
+          </div>
+          <div class="card segments-card">
+            <h4>✂️ SQL 三段分拆透视</h4>
+            <div class="seg-item"><span class="seg-tag">第一段 SELECT...FROM</span><code id="seg1Code"></code></div>
+            <div class="seg-item"><span class="seg-tag">第二段 FROM...WHERE</span><code id="seg2Code"></code></div>
+            <div class="seg-item"><span class="seg-tag">第三段 WHERE...</span><code id="seg3Code"></code></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4>🚨 命中审核红线与改写处方</h4>
+          <div id="clinicIssuesList" class="issues-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== DB CONFIG MODAL ===================== -->
+  <div id="dbConfigModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>⚙️ 自定义数据库连接（Oracle / 达梦 DM8 / MySQL / 内置离线库）</h3>
+        <button class="btn btn-ghost btn-xs" id="btnCloseDbConfig">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="cfg-mode-grid">
+          <label class="cfg-radio">
+            <input type="radio" name="dbMode" value="sqlite" id="radioModeSqlite" checked />
+            <span>🪶 内置离线模拟库（免配置，支持三模式切换）</span>
+          </label>
+          <label class="cfg-radio">
+            <input type="radio" name="dbMode" value="oracle" id="radioModeOracle" />
+            <span>🔴 自填 Oracle 数据库（Thin 直连）</span>
+          </label>
+          <label class="cfg-radio">
+            <input type="radio" name="dbMode" value="dm8" id="radioModeDm8" />
+            <span>🐉 自填达梦 DM8 数据库</span>
+          </label>
+          <label class="cfg-radio">
+            <input type="radio" name="dbMode" value="mysql" id="radioModeMysql" />
+            <span>🐬 自填 MySQL 8.0+ 数据库</span>
+          </label>
+        </div>
+
+        <div id="dm8FormFields" class="cfg-form-grid">
+          <div class="cfg-field">
+            <label>服务器地址 (Host / IP)</label>
+            <input type="text" id="cfgHost" placeholder="如 db.example.com 或公网 IP" />
+          </div>
+          <div class="cfg-field">
+            <label>端口 (Port)</label>
+            <input type="number" id="cfgPort" value="1521" />
+          </div>
+          <div class="cfg-field">
+            <label>用户名 (User)</label>
+            <input type="text" id="cfgUser" placeholder="如 SYSTEM / SYSDBA / root" />
+          </div>
+          <div class="cfg-field">
+            <label>密码 (Password)</label>
+            <input type="password" id="cfgPass" placeholder="仅保存在当前浏览器本地" />
+          </div>
+          <div class="cfg-field" id="cfgServiceWrap">
+            <label>Oracle Service Name / SID</label>
+            <input type="text" id="cfgServiceName" placeholder="如 ORCL 或 XEPDB1" value="ORCL" />
+          </div>
+          <div class="cfg-field" id="cfgSchemaWrap">
+            <label>模式名 (Schema)</label>
+            <input type="text" id="cfgSchema" placeholder="如 SQL_LAB" value="SQL_LAB" />
+          </div>
+          <div class="cfg-field hidden" id="cfgDatabaseWrap" style="grid-column: 1 / -1;">
+            <label>数据库名 (Database)</label>
+            <input type="text" id="cfgDatabase" placeholder="如 sql_lab" value="sql_lab" />
+          </div>
+        </div>
+
+        <div id="cfgStatusBox" class="cfg-status hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-ghost btn-sm" id="btnTestDm8">🔍 测试连接</button>
+          <button class="btn btn-ghost btn-sm" id="btnInitDm8" title="在目标数据库中自动创建 8 张实操表并灌入测试数据">🏗️ 一键初始化实操库</button>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-ghost btn-sm" id="btnCancelDbConfig">取消</button>
+          <button class="btn btn-primary btn-sm" id="btnSaveDbConfig">💾 保存并切换</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
